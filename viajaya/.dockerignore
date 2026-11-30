@@ -1,0 +1,9 @@
+﻿target/
+.git/
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.log
+pruebas-pvy20.http
