@@ -46,6 +46,8 @@ class AuthServiceImplTest {
     void debeIniciarSesionConCredencialesValidas() {
         when(usuarioRepository.findByCorreoIgnoreCase("laura@gmail.com"))
                 .thenReturn(Optional.of(usuarioActivo));
+        when(usuarioRepository.findById(1))
+                .thenReturn(Optional.of(usuarioActivo));
 
         LoginRequest request = new LoginRequest();
         request.setCorreo("laura@gmail.com");
@@ -94,8 +96,6 @@ class AuthServiceImplTest {
     @Test
     void debeCerrarSesionEInvalidarAccesoPosterior() {
         when(usuarioRepository.findByCorreoIgnoreCase("laura@gmail.com"))
-                .thenReturn(Optional.of(usuarioActivo));
-        when(usuarioRepository.findById(1))
                 .thenReturn(Optional.of(usuarioActivo));
 
         LoginRequest request = new LoginRequest();
