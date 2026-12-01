@@ -15,7 +15,7 @@
           </elementProp>
           <elementProp name="PUERTO" elementType="Argument">
             <stringProp name="Argument.name">PUERTO</stringProp>
-            <stringProp name="Argument.value">${__P(puerto,8080)}</stringProp>
+            <stringProp name="Argument.value">${__P(port,8080)}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="PROTOCOLO" elementType="Argument">
