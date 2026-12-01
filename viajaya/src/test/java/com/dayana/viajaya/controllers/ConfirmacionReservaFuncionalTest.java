@@ -1,5 +1,6 @@
 package com.dayana.viajaya.controllers;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
 import jakarta.mail.Session;
@@ -35,7 +36,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Pruebas funcionales de la historia PVY-22 (Consultar confirmación de reserva).
- * Recorren cada endpoint de punta a punta: controlador, servicios y base de datos H2 con datos fijos.
+ * Recorren cada endpoint de punta a punta: filtro de sesión, controlador, servicios y base de datos H2
+ * con datos fijos. Las peticiones van con la sesión de Laura (usuario 1), salvo las que prueban el acceso.
  * El servidor de correo se reemplaza por un mock, así que ninguna prueba envía correos reales.
  */
 @SpringBootTest
@@ -50,9 +52,12 @@ class ConfirmacionReservaFuncionalTest {
     @MockitoBean
     private JavaMailSender mailSender;
 
+    private String sesionLaura;
+
     @BeforeEach
-    void configurarCorreo() {
+    void preparar() throws Exception {
         when(mailSender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
+        sesionLaura = "Bearer " + iniciarSesion("laura@example.com", "ViajaYa123");
     }
 
     @Nested
@@ -62,7 +67,8 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("El titular ve código, servicio, fecha, titular y estado de su reserva")
         void titularVeConfirmacionCompleta() {
-            MvcTestResult resultado = mvc.get().uri("/reservas/1/confirmacion?usuarioId=1").exchange();
+            MvcTestResult resultado = mvc.get().uri("/reservas/1/confirmacion?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura).exchange();
 
             assertThat(resultado).hasStatusOk();
             assertThat(resultado).bodyJson().extractingPath("$.codigo").isEqualTo("VJY-000001");
@@ -75,9 +81,32 @@ class ConfirmacionReservaFuncionalTest {
         }
 
         @Test
+        @DisplayName("La confirmación de una reserva de vuelo muestra el vuelo y la fecha del viaje")
+        void confirmacionDeVueloMuestraElViaje() {
+            MvcTestResult resultado = mvc.get().uri("/reservas/4/confirmacion?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura).exchange();
+
+            assertThat(resultado).hasStatusOk();
+            assertThat(resultado).bodyJson().extractingPath("$.servicio").isEqualTo("Vuelo Avianca Bogota - Medellin");
+            assertThat(resultado).bodyJson().extractingPath("$.vuelo.aerolinea").isEqualTo("Avianca");
+            assertThat(resultado).bodyJson().extractingPath("$.vuelo.origen").isEqualTo("Bogota");
+            assertThat(resultado).bodyJson().extractingPath("$.vuelo.fechaSalida").isEqualTo("2027-06-15");
+        }
+
+        @Test
         @DisplayName("Una reserva de otro usuario responde 404 sin revelar datos")
         void reservaAjenaNoRevelaDatos() {
-            assertThat(mvc.get().uri("/reservas/3/confirmacion?usuarioId=1"))
+            assertThat(mvc.get().uri("/reservas/3/confirmacion?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
+                    .hasStatus(HttpStatus.NOT_FOUND)
+                    .body().isEmpty();
+        }
+
+        @Test
+        @DisplayName("Enviar el usuarioId del dueño de otra reserva no revela sus datos")
+        void usuarioIdAjenoNoRevelaDatos() {
+            assertThat(mvc.get().uri("/reservas/3/confirmacion?usuarioId=2")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.NOT_FOUND)
                     .body().isEmpty();
         }
@@ -85,7 +114,8 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("Una reserva que no existe responde 404")
         void reservaInexistente() {
-            assertThat(mvc.get().uri("/reservas/999/confirmacion?usuarioId=1"))
+            assertThat(mvc.get().uri("/reservas/999/confirmacion?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.NOT_FOUND)
                     .body().isEmpty();
         }
@@ -93,8 +123,17 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("Sin indicar el usuario responde 400")
         void sinUsuario() {
-            assertThat(mvc.get().uri("/reservas/1/confirmacion"))
+            assertThat(mvc.get().uri("/reservas/1/confirmacion")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        @DisplayName("Sin sesión responde 401")
+        void sinSesion() {
+            assertThat(mvc.get().uri("/reservas/1/confirmacion?usuarioId=1"))
+                    .hasStatus(HttpStatus.UNAUTHORIZED)
+                    .bodyText().doesNotContain("titular");
         }
     }
 
@@ -105,7 +144,8 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("El titular descarga un PDF con los datos de su reserva")
         void titularDescargaPdf() throws IOException {
-            MvcTestResult resultado = mvc.get().uri("/reservas/1/comprobante?usuarioId=1").exchange();
+            MvcTestResult resultado = mvc.get().uri("/reservas/1/comprobante?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura).exchange();
 
             assertThat(resultado)
                     .hasStatusOk()
@@ -119,9 +159,30 @@ class ConfirmacionReservaFuncionalTest {
         }
 
         @Test
+        @DisplayName("El PDF de una reserva de vuelo incluye el vuelo y la fecha del viaje")
+        void pdfDeVueloIncluyeElViaje() throws IOException {
+            MvcTestResult resultado = mvc.get().uri("/reservas/4/comprobante?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura).exchange();
+
+            assertThat(resultado).hasStatusOk();
+            assertThat(extraerTextoPdf(resultado.getResponse().getContentAsByteArray()))
+                    .contains("Vuelo Avianca Bogota - Medellin", "15/06/2027 08:00");
+        }
+
+        @Test
         @DisplayName("No genera el PDF de una reserva de otro usuario")
         void noGeneraPdfReservaAjena() {
-            assertThat(mvc.get().uri("/reservas/3/comprobante?usuarioId=1"))
+            assertThat(mvc.get().uri("/reservas/3/comprobante?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
+                    .hasStatus(HttpStatus.NOT_FOUND)
+                    .body().isEmpty();
+        }
+
+        @Test
+        @DisplayName("No genera el PDF ajeno aunque se envíe el usuarioId de su dueño")
+        void noGeneraPdfConUsuarioIdAjeno() {
+            assertThat(mvc.get().uri("/reservas/3/comprobante?usuarioId=2")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.NOT_FOUND)
                     .body().isEmpty();
         }
@@ -134,7 +195,8 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("Envía el PDF al correo registrado del titular")
         void enviaComprobanteAlTitular() throws Exception {
-            assertThat(mvc.post().uri("/reservas/1/comprobante/correo?usuarioId=1"))
+            assertThat(mvc.post().uri("/reservas/1/comprobante/correo?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatusOk()
                     .bodyJson().extractingPath("$.mensaje")
                     .isEqualTo("El comprobante fue enviado al correo laura@example.com");
@@ -155,7 +217,18 @@ class ConfirmacionReservaFuncionalTest {
         @Test
         @DisplayName("No envía correo si la reserva pertenece a otro usuario")
         void noEnviaReservaAjena() {
-            assertThat(mvc.post().uri("/reservas/3/comprobante/correo?usuarioId=1"))
+            assertThat(mvc.post().uri("/reservas/3/comprobante/correo?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
+                    .hasStatus(HttpStatus.NOT_FOUND);
+
+            verify(mailSender, never()).send(any(MimeMessage.class));
+        }
+
+        @Test
+        @DisplayName("No envía el comprobante ajeno aunque se envíe el usuarioId de su dueño")
+        void noEnviaConUsuarioIdAjeno() {
+            assertThat(mvc.post().uri("/reservas/3/comprobante/correo?usuarioId=2")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.NOT_FOUND);
 
             verify(mailSender, never()).send(any(MimeMessage.class));
@@ -167,9 +240,19 @@ class ConfirmacionReservaFuncionalTest {
             doThrow(new MailSendException("Servidor SMTP no disponible"))
                     .when(mailSender).send(any(MimeMessage.class));
 
-            assertThat(mvc.post().uri("/reservas/1/comprobante/correo?usuarioId=1"))
+            assertThat(mvc.post().uri("/reservas/1/comprobante/correo?usuarioId=1")
+                    .header(HttpHeaders.AUTHORIZATION, sesionLaura))
                     .hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
         }
+    }
+
+    private String iniciarSesion(String correo, String clave) throws Exception {
+        MvcTestResult resultado = mvc.post().uri("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"correo\": \"" + correo + "\", \"password\": \"" + clave + "\"}")
+                .exchange();
+        assertThat(resultado).hasStatusOk();
+        return JsonPath.read(resultado.getResponse().getContentAsString(), "$.token");
     }
 
     private String extraerTextoPdf(byte[] pdf) throws IOException {

@@ -1,5 +1,5 @@
 -- Esquema para las pruebas (H2 en modo MySQL).
--- Alineado con database/viajaya_completo.sql (usuarios+password_hash, reservas PVY-20, pasajeros, bloqueos).
+-- Alineado con database/viajaya_completo.sql (usuarios+password_hash+rol, reservas PVY-20, pasajeros, bloqueos).
 DROP TABLE IF EXISTS bloqueos_cupos;
 DROP TABLE IF EXISTS pasajeros;
 DROP TABLE IF EXISTS reservas;
@@ -12,7 +12,8 @@ CREATE TABLE usuarios (
     apellido VARCHAR(100) NOT NULL,
     correo VARCHAR(150) NOT NULL UNIQUE,
     telefono VARCHAR(20),
-    password_hash VARCHAR(255) NULL
+    password_hash VARCHAR(255) NULL,
+    rol VARCHAR(20) NOT NULL DEFAULT 'CLIENTE'
 );
 
 CREATE TABLE vuelos (
