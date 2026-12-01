@@ -11,10 +11,11 @@
 # JDBC de MySQL la primera vez (verifica sus sumas SHA) y los guarda en
 # jmeter/.herramientas para las siguientes ejecuciones.
 #
-# Variables: PLAN, PERFIL (humo|carga|estres), JMETER_HOST, JMETER_PUERTO,
-#            JMETER_BD_URL, JMETER_BD_CLAVE, UMBRAL_ERRORES_PCT,
-#            ESPERA_API_SEG (60), JMETER_BIN y JDBC_JAR (usar otros binarios),
+# Variables: PLAN, PERFIL (humo|carga|estres), JMETER_HOST, JMETER_PORT
+#            (o JMETER_PUERTO), JMETER_BD_URL, JMETER_BD_CLAVE,
+#            UMBRAL_ERRORES_PCT, ESPERA_API_SEG (60), JMETER_BIN y JDBC_JAR,
 #            HERRAMIENTAS_DIR (dónde guardar las descargas).
+# Propiedades JMeter (clase 28 nov): -Jhost / -Jport → ${__P(host|port,...)}.
 # =============================================================================
 set -euo pipefail
 
@@ -23,7 +24,7 @@ PERFIL="${PERFIL:-carga}"
 UMBRAL_ERRORES_PCT="${UMBRAL_ERRORES_PCT:-0}"
 PERFIL_ARCHIVO="$DIR/perfiles/$PERFIL.properties"
 DATOS="$DIR/planes/00_datos_de_prueba.jmx"
-API="${JMETER_HOST:-localhost}:${JMETER_PUERTO:-8080}"
+API="${JMETER_HOST:-localhost}:${JMETER_PORT:-${JMETER_PUERTO:-8080}}"
 ESPERA_API_SEG="${ESPERA_API_SEG:-60}"
 HERRAMIENTAS_DIR="${HERRAMIENTAS_DIR:-$DIR/.herramientas}"
 
@@ -147,7 +148,8 @@ PLANES=("$DATOS" ${RESTO[@]+"${RESTO[@]}"})
 
 COMUNES=(-n -q "$DIR/config/viajaya.properties" -q "$PERFIL_ARCHIVO" "-Juser.classpath=$JDBC_JAR")
 if [[ -n "${JMETER_HOST:-}" ]]; then COMUNES+=("-Jhost=$JMETER_HOST"); fi
-if [[ -n "${JMETER_PUERTO:-}" ]]; then COMUNES+=("-Jpuerto=$JMETER_PUERTO"); fi
+# -Jport alinea con ${__P(port,8080)} (clase 28 nov). Se acepta JMETER_PUERTO o JMETER_PORT.
+if [[ -n "${JMETER_PORT:-${JMETER_PUERTO:-}}" ]]; then COMUNES+=("-Jport=${JMETER_PORT:-$JMETER_PUERTO}"); fi
 if [[ -n "${JMETER_BD_URL:-}" ]]; then COMUNES+=("-Jbd.url=$JMETER_BD_URL"); fi
 if [[ -n "${JMETER_BD_CLAVE:-}" ]]; then COMUNES+=("-Jbd.clave=$JMETER_BD_CLAVE"); fi
 
