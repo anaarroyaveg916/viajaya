@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="ViajaYa · 00 Datos de prueba">
+      <stringProp name="TestPlan.comments">PVY-109. Crea o restablece los datos que usan los demás planes (usuarios 9001-9010, vuelos 9101-9115, reservas 9001-9011) y borra lo que dejaron ejecuciones anteriores. Se ejecuta antes que los demás planes; ejecutar.sh lo hace siempre.</stringProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">true</boolProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="Variables definidas por el usuario">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="HOST" elementType="Argument">
+            <stringProp name="Argument.name">HOST</stringProp>
+            <stringProp name="Argument.value">${__P(host,localhost)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="PUERTO" elementType="Argument">
+            <stringProp name="Argument.name">PUERTO</stringProp>
+            <stringProp name="Argument.value">${__P(puerto,8080)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="PROTOCOLO" elementType="Argument">
+            <stringProp name="Argument.name">PROTOCOLO</stringProp>
+            <stringProp name="Argument.value">${__P(protocolo,http)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="CONTEXTO" elementType="Argument">
+            <stringProp name="Argument.name">CONTEXTO</stringProp>
+            <stringProp name="Argument.value">${__P(contexto,/api)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="Valores por defecto HTTP (API ViajaYa)">
+        <stringProp name="HTTPSampler.domain">${HOST}</stringProp>
+        <stringProp name="HTTPSampler.port">${PUERTO}</stringProp>
+        <stringProp name="HTTPSampler.protocol">${PROTOCOLO}</stringProp>
+        <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
+        <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+        <stringProp name="HTTPSampler.response_timeout">30000</stringProp>
+        <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="Variables definidas por el usuario">
+          <collectionProp name="Arguments.arguments"/>
+        </elementProp>
+      </ConfigTestElement>
+      <hashTree/>
+      <JDBCDataSource guiclass="TestBeanGUI" testclass="JDBCDataSource" testname="Base de datos (bd)">
+        <stringProp name="TestPlan.comments">Para preparar datos y verificar lo que la API no expone. Propiedades: bd.url, bd.driver, bd.usuario, bd.clave. ejecutar.sh agrega el driver de MySQL.</stringProp>
+        <stringProp name="dataSource">bd</stringProp>
+        <stringProp name="dbUrl">${__P(bd.url,jdbc:mysql://localhost:3310/viajaya)}</stringProp>
+        <stringProp name="driver">${__P(bd.driver,com.mysql.cj.jdbc.Driver)}</stringProp>
+        <stringProp name="username">${__P(bd.usuario,root)}</stringProp>
+        <stringProp name="password">${__P(bd.clave,admin123)}</stringProp>
+        <boolProp name="autocommit">true</boolProp>
+        <stringProp name="poolMax">4</stringProp>
+        <stringProp name="timeout">10000</stringProp>
+        <stringProp name="trimInterval">60000</stringProp>
+        <boolProp name="keepAlive">true</boolProp>
+        <stringProp name="connectionAge">5000</stringProp>
+        <stringProp name="checkQuery"></stringProp>
+        <stringProp name="transactionIsolation">DEFAULT</stringProp>
+        <stringProp name="initQuery"></stringProp>
+        <boolProp name="preinit">false</boolProp>
+        <stringProp name="connectionProperties"></stringProp>
+      </JDBCDataSource>
+      <hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="01 Datos de prueba · crear o restablecer">
+        <stringProp name="TestPlan.comments">Solo toca los ids reservados para las pruebas (usuarios 9001-9010, vuelos 9101-9115, reservas 9001-9011), los usuarios jmeter.*@example.com y los registros JMETER-SEG. Los demás datos de la base no se modifican.</stringProp>
+        <stringProp name="ThreadGroup.num_threads">1</stringProp>
+        <stringProp name="ThreadGroup.ramp_time">1</stringProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Controlador Bucle">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+        <boolProp name="ThreadGroup.scheduler">false</boolProp>
+        <stringProp name="ThreadGroup.duration"></stringProp>
+        <stringProp name="ThreadGroup.delay"></stringProp>
+      </ThreadGroup>
+      <hashTree>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D01 Borrar bloqueos de los datos de prueba">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">DELETE FROM bloqueos_cupos WHERE vuelo_id BETWEEN 9101 AND 9115 OR reserva_id IN (SELECT id FROM reservas WHERE id BETWEEN 9001 AND 9011 OR destino = 'JMETER-SEG' OR usuario_id IN (SELECT id FROM usuarios WHERE id BETWEEN 9001 AND 9010 OR correo LIKE 'jmeter.%@example.com'))</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D02 Borrar reservas de los datos de prueba">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">DELETE FROM reservas WHERE id BETWEEN 9001 AND 9011 OR vuelo_id BETWEEN 9101 AND 9115 OR destino = 'JMETER-SEG' OR usuario_id IN (SELECT id FROM usuarios WHERE id BETWEEN 9001 AND 9010 OR correo LIKE 'jmeter.%@example.com')</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D03 Borrar usuarios de prueba">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">DELETE FROM usuarios WHERE id BETWEEN 9001 AND 9010 OR correo LIKE 'jmeter.%@example.com'</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D04 Borrar vuelos de prueba">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">DELETE FROM vuelos WHERE id BETWEEN 9101 AND 9115 OR aerolinea = 'JMETER-SEG'</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D05 Crear los vuelos 9101-9115">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">INSERT INTO vuelos (
+    id, aerolinea, origen, destino, fecha_salida, hora_salida, fecha_llegada, hora_llegada,
+    duracion_minutos, precio, escalas, equipaje, cupos_disponibles, cupos_totales
+) VALUES
+(9101, 'Avianca', 'Bogota',    'Cartagena',  '2030-03-10', '07:00:00', '2030-03-10', '08:30:00',  90,  250000.00, 0, '1 pieza de mano 10kg',                  30,     30),
+(9102, 'LATAM',   'Bogota',    'Cartagena',  '2030-03-10', '12:15:00', '2030-03-10', '13:45:00',  90,  285000.00, 0, 'Cabina + bodega 23kg',                  15,     15),
+(9103, 'Wingo',   'Bogota',    'Cartagena',  '2030-03-10', '18:40:00', '2030-03-10', '20:10:00',  90,  199000.00, 0, '1 pieza de mano 10kg',                   1,     20),
+(9104, 'Avianca', 'Bogota',    'Cartagena',  '2030-03-11', '07:00:00', '2030-03-11', '08:30:00',  90,  250000.00, 0, '1 pieza de mano 10kg',                  30,     30),
+(9105, 'Avianca', 'Cartagena', 'Bogota',     '2030-03-10', '10:00:00', '2030-03-10', '11:30:00',  90,  260000.00, 0, '1 pieza de mano 10kg',                  30,     30),
+(9106, 'Satena',  'Bogota',    'Leticia',    '2030-03-12', '09:00:00', '2030-03-12', '13:20:00', 260,  640000.00, 1, 'Escala en Villavicencio; cabina 10kg',  18,     18),
+(9111, 'Avianca', 'Bogota',    'Medellin',   '2030-04-01', '08:00:00', '2030-04-01', '09:05:00',  65,  189000.00, 0, '1 pieza de mano 10kg',              100000, 100000),
+(9112, 'LATAM',   'Bogota',    'Pereira',    '2030-04-02', '15:00:00', '2030-04-02', '16:00:00',  60,  210000.00, 0, 'Cabina + bodega 23kg',                   2,      2),
+(9113, 'Avianca', 'Bogota',    'Cali',       '2020-01-15', '06:00:00', '2020-01-15', '07:00:00',  60,  175000.00, 0, '1 pieza de mano 10kg',                  50,     50),
+(9114, 'Wingo',   'Bogota',    'San Andres', '2030-04-03', '11:00:00', '2030-04-03', '13:00:00', 120,  420000.00, 0, '1 pieza de mano 10kg',                   0,     30),
+(9115, 'Avianca', 'Medellin',  'Bogota',     '2030-04-04', '17:00:00', '2030-04-04', '18:05:00',  65,  195000.00, 0, '1 pieza de mano 10kg',                  10,     10)</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D06 Crear los usuarios 9001-9010">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">INSERT INTO usuarios (id, nombre, apellido, correo, telefono, password_hash) VALUES
+(9001, 'Ana',      'Pruebas', 'ana.pruebas@example.com',      '3000009001', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9002, 'Bruno',    'Pruebas', 'bruno.pruebas@example.com',    '3000009002', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9003, 'Camila',   'Pruebas', 'camila.pruebas@example.com',   '3000009003', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9004, 'Diego',    'Pruebas', 'diego.pruebas@example.com',    '3000009004', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9005, 'Elena',    'Pruebas', 'elena.pruebas@example.com',    '3000009005', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9006, 'Felipe',   'Pruebas', 'felipe.pruebas@example.com',   '3000009006', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9007, 'Gabriela', 'Pruebas', 'gabriela.pruebas@example.com', '3000009007', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9008, 'Hugo',     'Pruebas', 'hugo.pruebas@example.com',     '3000009008', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9009, 'Isabel',   'Pruebas', 'isabel.pruebas@example.com',   '3000009009', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
+(9010, 'Julian',   'Pruebas', 'julian.pruebas@example.com',   '3000009010', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu')</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D07 Crear las reservas 9001-9011">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Update Statement</stringProp>
+          <stringProp name="query">INSERT INTO reservas (id, fecha_reserva, destino, valor, estado, usuario_id, vuelo_id, cantidad_pasajeros, correo_contacto, telefono_contacto) VALUES
+(9001, '2026-11-10', 'Cartagena',    850000.00, 'CONFIRMADA', 9001, NULL, 1, 'ana.pruebas@example.com',      '3000009001'),
+(9002, '2026-11-11', 'Medellin',     378000.00, 'PENDIENTE',  9002, NULL, 2, 'bruno.pruebas@example.com',    '3000009002'),
+(9003, '2026-11-12', 'Santa Marta', 1200000.00, 'CONFIRMADA', 9003, NULL, 3, 'camila.pruebas@example.com',   '3000009003'),
+(9004, '2026-11-13', 'Cali',         175000.00, 'PENDIENTE',  9004, NULL, 1, 'diego.pruebas@example.com',    '3000009004'),
+(9005, '2026-11-14', 'San Andres',  2100000.00, 'CONFIRMADA', 9005, NULL, 2, 'elena.pruebas@example.com',    '3000009005'),
+(9006, '2026-11-15', 'Pereira',      320000.00, 'CONFIRMADA', 9006, NULL, 1, 'felipe.pruebas@example.com',   '3000009006'),
+(9007, '2026-11-16', 'Barranquilla', 640000.00, 'PENDIENTE',  9007, NULL, 2, 'gabriela.pruebas@example.com', '3000009007'),
+(9008, '2026-11-17', 'Leticia',      980000.00, 'CONFIRMADA', 9008, NULL, 1, 'hugo.pruebas@example.com',     '3000009008'),
+(9009, '2026-11-18', 'Bucaramanga',  410000.00, 'CONFIRMADA', 9009, NULL, 1, 'isabel.pruebas@example.com',   '3000009009'),
+(9010, '2026-11-19', 'Armenia',      295000.00, 'PENDIENTE',  9010, NULL, 1, 'julian.pruebas@example.com',   '3000009010'),
+(9011, '2026-11-20', 'Cartagena',    250000.00, 'CONFIRMADA', 9001, 9101, 1, 'ana.pruebas@example.com',      '3000009001')</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames"></stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree/>
+        <JDBCSampler guiclass="TestBeanGUI" testclass="JDBCSampler" testname="D08 Los datos de prueba quedaron completos">
+          <stringProp name="dataSource">bd</stringProp>
+          <stringProp name="queryType">Select Statement</stringProp>
+          <stringProp name="query">SELECT (SELECT COUNT(*) FROM usuarios WHERE id BETWEEN 9001 AND 9010), (SELECT COUNT(*) FROM vuelos WHERE id BETWEEN 9101 AND 9115), (SELECT COUNT(*) FROM reservas WHERE id BETWEEN 9001 AND 9011)</stringProp>
+          <stringProp name="queryArguments"></stringProp>
+          <stringProp name="queryArgumentsTypes"></stringProp>
+          <stringProp name="variableNames">usuarios,vuelos,reservas</stringProp>
+          <stringProp name="resultVariable"></stringProp>
+          <stringProp name="queryTimeout"></stringProp>
+          <stringProp name="resultSetMaxRows"></stringProp>
+          <stringProp name="resultSetHandler">Store as String</stringProp>
+        </JDBCSampler>
+        <hashTree>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Hay 10 usuarios de prueba">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="1567">10</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message"></stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+            <stringProp name="Assertion.scope">variable</stringProp>
+            <stringProp name="Scope.variable">usuarios_1</stringProp>
+          </ResponseAssertion>
+          <hashTree/>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Hay 11 vuelos de prueba">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="1568">11</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message"></stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+            <stringProp name="Assertion.scope">variable</stringProp>
+            <stringProp name="Scope.variable">vuelos_1</stringProp>
+          </ResponseAssertion>
+          <hashTree/>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Hay 11 reservas de prueba">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="1568">11</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message"></stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+            <stringProp name="Assertion.scope">variable</stringProp>
+            <stringProp name="Scope.variable">reservas_1</stringProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+      <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="Árbol de resultados">
+        <stringProp name="TestPlan.comments">Para depurar en la GUI. En modo consola no escribe archivos.</stringProp>
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <stringProp name="filename"></stringProp>
+      </ResultCollector>
+      <hashTree/>
+      <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="Reporte agregado">
+        <stringProp name="TestPlan.comments">Percentiles en la GUI. En modo consola no escribe archivos.</stringProp>
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <stringProp name="filename"></stringProp>
+      </ResultCollector>
+      <hashTree/>
+      <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="Errores con el detalle de cada aserción (errores.xml)">
+        <stringProp name="TestPlan.comments">Solo guarda las peticiones fallidas, con todas sus aserciones y la respuesta. ejecutar.sh define la ruta con -Jerrores.archivo; sin esa propiedad no escribe nada.</stringProp>
+        <boolProp name="ResultCollector.error_logging">true</boolProp>
+        <objProp>
+          <name>saveConfig</name>
+          <value class="SampleSaveConfiguration">
+            <time>true</time>
+            <latency>true</latency>
+            <timestamp>true</timestamp>
+            <success>true</success>
+            <label>true</label>
+            <code>true</code>
+            <message>true</message>
+            <threadName>true</threadName>
+            <dataType>true</dataType>
+            <encoding>false</encoding>
+            <assertions>true</assertions>
+            <subresults>false</subresults>
+            <responseData>false</responseData>
+            <samplerData>false</samplerData>
+            <xml>true</xml>
+            <fieldNames>true</fieldNames>
+            <responseHeaders>false</responseHeaders>
+            <requestHeaders>false</requestHeaders>
+            <responseDataOnError>true</responseDataOnError>
+            <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+            <assertionsResultsToSave>2</assertionsResultsToSave>
+            <bytes>true</bytes>
+            <sentBytes>true</sentBytes>
+            <url>true</url>
+            <threadCounts>true</threadCounts>
+            <idleTime>true</idleTime>
+            <connectTime>true</connectTime>
+          </value>
+        </objProp>
+        <stringProp name="filename">${__P(errores.archivo,)}</stringProp>
+      </ResultCollector>
+      <hashTree/>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

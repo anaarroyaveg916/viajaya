@@ -1,0 +1,11 @@
+correo,password,reservaPropia,codigoEsperado,destinoEsperado,fechaEsperada,estadoEsperado,reservaAjena,usuarioAjeno
+ana.pruebas@example.com,ViajaYa123,9001,VJY-009001,Cartagena,2026-11-10,CONFIRMADA,9002,9002
+bruno.pruebas@example.com,ViajaYa123,9002,VJY-009002,Medellin,2026-11-11,PENDIENTE,9003,9003
+camila.pruebas@example.com,ViajaYa123,9003,VJY-009003,Santa Marta,2026-11-12,CONFIRMADA,9004,9004
+diego.pruebas@example.com,ViajaYa123,9004,VJY-009004,Cali,2026-11-13,PENDIENTE,9005,9005
+elena.pruebas@example.com,ViajaYa123,9005,VJY-009005,San Andres,2026-11-14,CONFIRMADA,9006,9006
+felipe.pruebas@example.com,ViajaYa123,9006,VJY-009006,Pereira,2026-11-15,CONFIRMADA,9007,9007
+gabriela.pruebas@example.com,ViajaYa123,9007,VJY-009007,Barranquilla,2026-11-16,PENDIENTE,9008,9008
+hugo.pruebas@example.com,ViajaYa123,9008,VJY-009008,Leticia,2026-11-17,CONFIRMADA,9009,9009
+isabel.pruebas@example.com,ViajaYa123,9009,VJY-009009,Bucaramanga,2026-11-18,CONFIRMADA,9010,9010
+julian.pruebas@example.com,ViajaYa123,9010,VJY-009010,Armenia,2026-11-19,PENDIENTE,9001,9001
