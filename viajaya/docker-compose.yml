@@ -1,6 +1,6 @@
 ﻿services:
   mysql:
-    image: mysql:8.0
+    image: mysql:8.4.4
     container_name: viajaya-mysql-compose
     restart: unless-stopped
     environment:

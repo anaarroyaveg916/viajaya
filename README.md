@@ -9,7 +9,7 @@ Este proyecto permite ejecutar la aplicación y su base de datos mediante Docker
 - Java 25.
 - Spring Boot.
 - Maven.
-- MySQL 8.0.
+- MySQL 8.4.4.
 - Docker.
 - Docker Compose.
 
@@ -49,7 +49,10 @@ git clone https://github.com/ldperezh27/viajaya.git
 cd viajaya
 ```
 
-## 5. Configurar las variables de entorno
+## 5. Configurar las variables de entorno (obligatorio)
+
+Docker Compose **no arranca bien sin** el archivo `.env` en la carpeta `viajaya/`.
+Ese archivo **no va en Git**: cada persona (y el servidor) lo crea en su máquina.
 
 Ingresar a la carpeta de la aplicación:
 
@@ -57,7 +60,7 @@ Ingresar a la carpeta de la aplicación:
 cd viajaya
 ```
 
-Crear el archivo `.env` a partir de la plantilla.
+Crear el archivo a partir de la plantilla (solo la primera vez):
 
 **Windows PowerShell:**
 
@@ -65,13 +68,13 @@ Crear el archivo `.env` a partir de la plantilla.
 Copy-Item .env.example .env
 ```
 
-**Linux o macOS:**
+**Linux o macOS (también en el servidor):**
 
 ```bash
 cp .env.example .env
 ```
 
-Revisar el archivo `.env` y configurar una contraseña propia para MySQL.
+Abrir `.env` y poner una **contraseña propia** en `DB_ROOT_PASSWORD` (no dejar el texto de ejemplo).
 
 El archivo contiene las siguientes variables:
 
@@ -86,7 +89,11 @@ El archivo contiene las siguientes variables:
 
 Las demás variables de correo permiten configurar usuario, contraseña, autenticación, STARTTLS y remitente.
 
-**Importante:** el archivo `.env` contiene configuración local y credenciales. No debe compartirse ni subirse al repositorio. Para el equipo se debe publicar únicamente `.env.example`.
+**Reglas (como en clase):**
+
+- En el repositorio solo existe `.env.example` (plantilla sin secretos reales).
+- `.env` está en `.gitignore` y **nunca** se sube.
+- En el servidor de la nube se crea el mismo `.env` a mano (por ejemplo con `nano .env`).
 
 ## 6. Ejecutar el proyecto con Docker Compose
 
@@ -99,7 +106,7 @@ docker compose up -d --build
 Docker Compose realizará las siguientes operaciones:
 
 1. Construirá la imagen de la aplicación utilizando el Dockerfile.
-2. Descargará la imagen de MySQL 8.0 si es necesario.
+2. Descargará la imagen de MySQL 8.4.4 si es necesario.
 3. Creará la red de comunicación entre los contenedores.
 4. Creará el volumen persistente de MySQL.
 5. Inicializará la base de datos utilizando `database/viajaya_completo.sql`, cuando el volumen esté vacío.
