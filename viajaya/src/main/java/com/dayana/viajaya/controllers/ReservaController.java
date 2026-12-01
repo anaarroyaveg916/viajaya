@@ -5,6 +5,9 @@ import com.dayana.viajaya.dto.ConfirmacionReservaDTO;
 import com.dayana.viajaya.dto.IniciarReservaRequest;
 import com.dayana.viajaya.dto.IniciarReservaResponse;
 import com.dayana.viajaya.entities.Reserva;
+import com.dayana.viajaya.entities.Usuario;
+import com.dayana.viajaya.exceptions.AccesoDenegadoException;
+import com.dayana.viajaya.security.ControlAcceso;
 import com.dayana.viajaya.services.IComprobanteService;
 import com.dayana.viajaya.services.IReservaService;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +21,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Todas las rutas exigen sesión ({@code SessionAuthFilter}). Cada usuario solo ve y usa sus
+ * propias reservas: una reserva ajena responde 404, igual que una inexistente, para no revelar
+ * que existe. Listar todas las reservas y el CRUD (crear, modificar y eliminar sin pasar por
+ * /iniciar) solo lo hace un administrador.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/reservas")
@@ -25,37 +34,55 @@ public class ReservaController {
 
     private final IReservaService reservaService;
     private final IComprobanteService comprobanteService;
+    private final ControlAcceso controlAcceso;
 
-    // Consultar todas las reservas
+    // Consultar todas las reservas (administrador)
     @GetMapping
-    public List<Reserva> findAll() {
+    public List<Reserva> findAll(@RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+        controlAcceso.exigirAdministrador(usuario);
         return reservaService.findAll();
     }
 
-    // Consultar una reserva por identificador
+    // Consultar una reserva por identificador (propia)
     @GetMapping("/{id}")
-    public ResponseEntity<Reserva> findById(@PathVariable Integer id) {
+    public ResponseEntity<Reserva> findById(
+            @PathVariable Integer id,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
 
         Reserva reserva = reservaService.findById(id);
 
-        if (reserva == null) {
+        if (reserva == null || !controlAcceso.puedeAcceder(usuario, reserva.getUsuarioId())) {
             return ResponseEntity.notFound().build();
         }
 
         return ResponseEntity.ok(reserva);
     }
 
-    // Consultar reservas de un usuario
+    // Consultar las reservas de un usuario (las propias)
     @GetMapping("/usuario/{usuarioId}")
-    public List<Reserva> findByUsuarioId(@PathVariable Integer usuarioId) {
-        return reservaService.findByUsuarioId(usuarioId);
+    public ResponseEntity<List<Reserva>> findByUsuarioId(
+            @PathVariable Integer usuarioId,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        if (!controlAcceso.puedeAcceder(usuario, usuarioId)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(reservaService.findByUsuarioId(usuarioId));
     }
 
     // Consultar la confirmación de una reserva del usuario
     @GetMapping("/{id}/confirmacion")
     public ResponseEntity<ConfirmacionReservaDTO> obtenerConfirmacion(
             @PathVariable Integer id,
-            @RequestParam Integer usuarioId) {
+            @RequestParam Integer usuarioId,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        // El usuarioId debe ser el de la sesión: si es de otra persona se responde igual que con
+        // una reserva ajena, sin revelar datos.
+        if (!controlAcceso.puedeAcceder(usuario, usuarioId)) {
+            return ResponseEntity.notFound().build();
+        }
 
         ConfirmacionReservaDTO confirmacion =
                 comprobanteService.obtenerConfirmacion(id, usuarioId);
@@ -71,7 +98,12 @@ public class ReservaController {
     @GetMapping("/{id}/comprobante")
     public ResponseEntity<byte[]> generarComprobante(
             @PathVariable Integer id,
-            @RequestParam Integer usuarioId) {
+            @RequestParam Integer usuarioId,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        if (!controlAcceso.puedeAcceder(usuario, usuarioId)) {
+            return ResponseEntity.notFound().build();
+        }
 
         byte[] comprobante =
                 comprobanteService.generarComprobantePdf(id, usuarioId);
@@ -94,7 +126,12 @@ public class ReservaController {
     @PostMapping("/{id}/comprobante/correo")
     public ResponseEntity<Map<String, String>> enviarComprobantePorCorreo(
             @PathVariable Integer id,
-            @RequestParam Integer usuarioId) {
+            @RequestParam Integer usuarioId,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        if (!controlAcceso.puedeAcceder(usuario, usuarioId)) {
+            return ResponseEntity.notFound().build();
+        }
 
         String correo =
                 comprobanteService.enviarComprobantePorCorreo(id, usuarioId);
@@ -108,9 +145,12 @@ public class ReservaController {
         );
     }
 
-    // Crear una reserva mediante el CRUD existente
+    // Crear una reserva mediante el CRUD existente (administrador)
     @PostMapping
-    public ResponseEntity<Reserva> save(@RequestBody Reserva reserva) {
+    public ResponseEntity<Reserva> save(
+            @RequestBody Reserva reserva,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+        controlAcceso.exigirAdministrador(usuario);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(reservaService.save(reserva));
     }
@@ -118,7 +158,16 @@ public class ReservaController {
     // Iniciar una reserva con bloqueo temporal de cupos
     @PostMapping("/iniciar")
     public ResponseEntity<IniciarReservaResponse> iniciarReserva(
-            @RequestBody IniciarReservaRequest request) {
+            @RequestBody IniciarReservaRequest request,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        // La reserva se asocia al usuario autenticado. Si el cuerpo trae el usuarioId de otra
+        // persona se rechaza; si no lo trae, se usa el de la sesión.
+        if (request.getUsuarioId() == null) {
+            request.setUsuarioId(usuario.getId());
+        } else if (!controlAcceso.puedeAcceder(usuario, request.getUsuarioId())) {
+            throw new AccesoDenegadoException("No puede iniciar una reserva a nombre de otro usuario");
+        }
 
         IniciarReservaResponse respuesta =
                 reservaService.iniciarReserva(request);
@@ -126,12 +175,14 @@ public class ReservaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
     }
 
-    // Actualizar una reserva
+    // Actualizar una reserva (administrador)
     @PutMapping("/{id}")
     public ResponseEntity<Reserva> update(
             @PathVariable Integer id,
-            @RequestBody Reserva reserva) {
+            @RequestBody Reserva reserva,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
 
+        controlAcceso.exigirAdministrador(usuario);
         Reserva actualizada = reservaService.update(id, reserva);
 
         if (actualizada == null) {
@@ -141,12 +192,14 @@ public class ReservaController {
         return ResponseEntity.ok(actualizada);
     }
 
-    // Actualización parcial de una reserva
+    // Actualización parcial de una reserva (administrador)
     @PatchMapping("/{id}")
     public ResponseEntity<Reserva> patch(
             @PathVariable Integer id,
-            @RequestBody Reserva reserva) {
+            @RequestBody Reserva reserva,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
 
+        controlAcceso.exigirAdministrador(usuario);
         Reserva actualizada = reservaService.patch(id, reserva);
 
         if (actualizada == null) {
@@ -156,9 +209,13 @@ public class ReservaController {
         return ResponseEntity.ok(actualizada);
     }
 
-    // Eliminar una reserva
+    // Eliminar una reserva (administrador)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteById(@PathVariable Integer id) {
+    public ResponseEntity<Void> deleteById(
+            @PathVariable Integer id,
+            @RequestAttribute(ControlAcceso.USUARIO_AUTENTICADO) Usuario usuario) {
+
+        controlAcceso.exigirAdministrador(usuario);
 
         if (reservaService.findById(id) == null) {
             return ResponseEntity.notFound().build();

@@ -32,4 +32,10 @@ public class Usuario {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
+
+    // Se puede leer pero no enviar en el JSON: nadie se asigna un rol desde la API.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rol", nullable = false, length = 20)
+    private Rol rol = Rol.CLIENTE;
 }

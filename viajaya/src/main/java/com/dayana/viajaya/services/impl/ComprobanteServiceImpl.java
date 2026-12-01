@@ -5,6 +5,7 @@ import com.dayana.viajaya.entities.Reserva;
 import com.dayana.viajaya.entities.Usuario;
 import com.dayana.viajaya.repositories.IReservaRepository;
 import com.dayana.viajaya.repositories.IUsuarioRepository;
+import com.dayana.viajaya.repositories.IVueloRepository;
 import com.dayana.viajaya.services.IComprobanteService;
 import com.dayana.viajaya.services.ICorreoService;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ import java.util.Locale;
 public class ComprobanteServiceImpl implements IComprobanteService {
     private final IReservaRepository reservaRepository;
     private final IUsuarioRepository usuarioRepository;
+    private final IVueloRepository vueloRepository;
     private final ICorreoService correoService;
 
     private static final String SERVICIO_RESERVA = "Reserva de viaje";
@@ -51,6 +53,7 @@ public class ComprobanteServiceImpl implements IComprobanteService {
 
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter FORMATO_FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final Locale LOCALE_COLOMBIA = Locale.of("es", "CO");
 
     @Override
@@ -65,16 +68,34 @@ public class ComprobanteServiceImpl implements IComprobanteService {
         if (titular == null) {
             return null;
         }
+        ConfirmacionReservaDTO.VueloReservado vuelo = obtenerVuelo(reserva);
         return new ConfirmacionReservaDTO(
                 reserva.getId(),
                 generarCodigo(reserva),
-                SERVICIO_RESERVA,
+                vuelo != null ? describirServicio(vuelo) : SERVICIO_RESERVA,
                 reserva.getDestino(),
                 reserva.getFechaReserva(),
                 reserva.getValor(),
                 reserva.getEstado(),
-                titular
+                titular,
+                vuelo
         );
+    }
+
+    /** Datos del vuelo de la reserva (servicio y fecha del viaje), o null si no tiene vuelo. */
+    private ConfirmacionReservaDTO.VueloReservado obtenerVuelo(Reserva reserva) {
+        if (reserva.getVueloId() == null) {
+            return null;
+        }
+        return vueloRepository.findById(reserva.getVueloId())
+                .map(v -> new ConfirmacionReservaDTO.VueloReservado(
+                        v.getId(), v.getAerolinea(), v.getOrigen(), v.getDestino(),
+                        v.getFechaSalida(), v.getHoraSalida()))
+                .orElse(null);
+    }
+
+    private String describirServicio(ConfirmacionReservaDTO.VueloReservado vuelo) {
+        return "Vuelo " + vuelo.getAerolinea() + " " + vuelo.getOrigen() + " - " + vuelo.getDestino();
     }
 
     @Override
@@ -147,9 +168,17 @@ public class ComprobanteServiceImpl implements IComprobanteService {
         PdfPTable tabla = crearTablaDetalle();
         agregarFila(tabla, "Servicio", confirmacion.getServicio());
         agregarFila(tabla, "Destino", confirmacion.getDestino());
+        if (confirmacion.getVuelo() != null && confirmacion.getVuelo().getFechaSalida() != null) {
+            agregarFila(tabla, "Fecha del viaje", formatearSalida(confirmacion.getVuelo()));
+        }
         agregarFila(tabla, "Fecha de reserva", confirmacion.getFechaReserva().format(FORMATO_FECHA));
         agregarFila(tabla, "Valor total", formatoMoneda.format(confirmacion.getValor()) + " COP");
         documento.add(tabla);
+    }
+
+    private String formatearSalida(ConfirmacionReservaDTO.VueloReservado vuelo) {
+        String fecha = vuelo.getFechaSalida().format(FORMATO_FECHA);
+        return vuelo.getHoraSalida() != null ? fecha + " " + vuelo.getHoraSalida().format(FORMATO_HORA) : fecha;
     }
 
     private void agregarPiePagina(Document documento) {

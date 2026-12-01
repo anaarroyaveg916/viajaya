@@ -25,6 +25,7 @@ public class CorreoServiceImpl implements ICorreoService {
     private String remitente;
 
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     @Override
     public void enviarComprobante(ConfirmacionReservaDTO confirmacion, byte[] comprobantePdf) {
@@ -54,7 +55,7 @@ public class CorreoServiceImpl implements ICorreoService {
                 Código: %s
                 Servicio: %s
                 Destino: %s
-                Fecha de reserva: %s
+                %sFecha de reserva: %s
                 Estado: %s
 
                 Conserve este correo como evidencia de su reserva.
@@ -65,7 +66,19 @@ public class CorreoServiceImpl implements ICorreoService {
                 confirmacion.getCodigo(),
                 confirmacion.getServicio(),
                 confirmacion.getDestino(),
+                lineaFechaViaje(confirmacion),
                 confirmacion.getFechaReserva().format(FORMATO_FECHA),
                 confirmacion.getEstado());
+    }
+
+    // "Fecha del viaje: ..." con salto de línea, solo si la reserva corresponde a un vuelo.
+    private String lineaFechaViaje(ConfirmacionReservaDTO confirmacion) {
+        ConfirmacionReservaDTO.VueloReservado vuelo = confirmacion.getVuelo();
+        if (vuelo == null || vuelo.getFechaSalida() == null) {
+            return "";
+        }
+        String salida = vuelo.getFechaSalida().format(FORMATO_FECHA)
+                + (vuelo.getHoraSalida() != null ? " " + vuelo.getHoraSalida().format(FORMATO_HORA) : "");
+        return "Fecha del viaje: " + salida + "\n";
     }
 }

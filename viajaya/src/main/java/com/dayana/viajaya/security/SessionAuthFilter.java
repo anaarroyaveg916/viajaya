@@ -27,9 +27,7 @@ public class SessionAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        String path = request.getRequestURI();
-
-        if (!esRutaProtegida(path)) {
+        if (!esRutaProtegida(rutaSinContexto(request), request.getMethod())) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -45,21 +43,38 @@ public class SessionAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        request.setAttribute("usuarioAutenticado", usuarioOpt.get());
+        request.setAttribute(ControlAcceso.USUARIO_AUTENTICADO, usuarioOpt.get());
         filterChain.doFilter(request, response);
     }
 
-    private boolean esRutaProtegida(String path) {
-        if (path == null) {
+    /**
+     * Ruta relativa a la aplicación (sin el context-path /api), para que la protección no dependa
+     * de cómo se despliegue la API ni de que la petición llegue con el prefijo.
+     */
+    private String rutaSinContexto(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contexto = request.getContextPath();
+        if (uri == null) {
+            return null;
+        }
+        return contexto != null && !contexto.isEmpty() && uri.startsWith(contexto)
+                ? uri.substring(contexto.length())
+                : uri;
+    }
+
+    private boolean esRutaProtegida(String ruta, String metodo) {
+        if (ruta == null) {
             return true;
         }
-        // Públicas: login, registro y catálogo de vuelos (context-path=/api).
-        if (path.equals("/api/auth/login")
-                || path.equals("/api/usuarios/registro")
-                || path.startsWith("/api/vuelos")) {
+        // Públicas: login, registro y consulta del catálogo de vuelos.
+        if (ruta.equals("/auth/login") || ruta.equals("/usuarios/registro")) {
             return false;
         }
-        return path.startsWith("/api/usuarios") || path.startsWith("/api/reservas");
+        if (ruta.startsWith("/vuelos")) {
+            // Consultar el catálogo es público; crearlo, modificarlo o borrarlo exige sesión.
+            return !("GET".equals(metodo) || "HEAD".equals(metodo) || "OPTIONS".equals(metodo));
+        }
+        return ruta.startsWith("/usuarios") || ruta.startsWith("/reservas");
     }
 
     private String extraerToken(HttpServletRequest request) {

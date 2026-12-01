@@ -4,10 +4,11 @@
 -- Ejecutar en MySQL Workbench o cliente mysql sobre una BD vacía / nueva.
 -- spring.jpa.hibernate.ddl-auto=none  →  este script crea el esquema.
 --
--- Incluye: usuarios (+ password_hash), vuelos, reservas (PVY-20),
+-- Incluye: usuarios (+ password_hash y rol), vuelos, reservas (PVY-20),
 --          pasajeros, bloqueos_cupos.
 -- Si la BD ya existía sin estas columnas, usa en su lugar:
---   database/pvy18_autenticacion.sql y database/pvy20_iniciar_reserva.sql
+--   database/pvy18_autenticacion.sql, database/pvy20_iniciar_reserva.sql
+--   y database/roles_usuarios.sql
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS viajaya;
@@ -23,7 +24,10 @@ CREATE TABLE IF NOT EXISTS usuarios (
     apellido VARCHAR(100) NOT NULL,
     correo VARCHAR(150) NOT NULL UNIQUE,
     telefono VARCHAR(20),
-    password_hash VARCHAR(255) NULL
+    password_hash VARCHAR(255) NULL,
+    -- CLIENTE | ADMINISTRADOR. Solo un administrador lista todos los usuarios y reservas,
+    -- usa el CRUD de reservas y crea, modifica o elimina vuelos.
+    rol VARCHAR(20) NOT NULL DEFAULT 'CLIENTE'
 );
 
 CREATE TABLE IF NOT EXISTS vuelos (
@@ -91,6 +95,11 @@ INSERT INTO usuarios (nombre, apellido, correo, telefono, password_hash)
 VALUES
 ('Laura', 'Gomez', 'laura@gmail.com', '3001234567', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu'),
 ('Carlos', 'Ramirez', 'carlos@gmail.com', '3107654321', '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu');
+
+-- Administrador para desarrollo (clave ViajaYa123). No usar esta cuenta fuera del entorno local.
+INSERT INTO usuarios (nombre, apellido, correo, telefono, password_hash, rol)
+VALUES
+('Admin', 'ViajaYa', 'admin@viajaya.com', NULL, '$2b$10$iwGdLJbt3RKAxNQwyS.IIep3UtHTJZznOGO796jR3zRgp0sOB.BMu', 'ADMINISTRADOR');
 
 INSERT INTO vuelos (
     aerolinea, origen, destino, fecha_salida, hora_salida,
