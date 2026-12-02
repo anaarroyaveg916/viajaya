@@ -1,0 +1,92 @@
+name: CI/CD ViajaYa
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: "25"
+          distribution: "temurin"
+          cache: "maven"
+
+      - name: Run unit tests with Maven
+        working-directory: viajaya
+        run: ./mvnw test -Dtest="*Test" -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Prepare .env for Docker Compose
+        working-directory: viajaya
+        run: |
+          printf '%s\n' \
+            'DB_NAME=viajaya' \
+            'DB_ROOT_PASSWORD=admin123' \
+            'DB_PORT=3307' \
+            'API_PORT=8080' \
+            'MAIL_HOST=localhost' \
+            'MAIL_PORT=1025' \
+            'MAIL_USERNAME=' \
+            'MAIL_PASSWORD=' \
+            'MAIL_SMTP_AUTH=false' \
+            'MAIL_SMTP_STARTTLS=false' \
+            'MAIL_REMITENTE=ViajaYa <no-reply@viajaya.com>' \
+            > .env
+
+      - name: Build and start app with Docker Compose
+        working-directory: viajaya
+        run: docker compose up -d --build
+
+      - name: Wait until API is ready
+        run: |
+          curl -sf --retry 60 --retry-delay 5 --retry-all-errors \
+            http://localhost:8080/api/vuelos \
+            -o /dev/null
+
+      - name: Run JMeter (perfil humo)
+        env:
+          PERFIL: humo
+          JMETER_HOST: localhost
+          JMETER_PORT: "8080"
+          JMETER_BD_URL: jdbc:mysql://localhost:3307/viajaya
+          JMETER_BD_CLAVE: admin123
+        run: |
+          chmod +x jmeter/ejecutar.sh
+          ./jmeter/ejecutar.sh
+
+      - name: Upload JMeter results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-jmeter
+          path: |
+            jmeter/resultados/
+          if-no-files-found: warn
+
+  deploy:
+    needs: pruebas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Lightsail
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ubuntu
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/viajaya
+            git checkout main
+            git pull origin main
+            cd viajaya
+            docker compose up -d --build
