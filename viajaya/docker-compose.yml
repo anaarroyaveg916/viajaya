@@ -18,6 +18,15 @@
       retries: 10
       start_period: 30s
 
+  # SMTP de laboratorio para comprobantes (JMeter F10 / CI). UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27.11
+    container_name: viajaya-mailpit-compose
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+
   api:
     build:
       context: .
@@ -29,7 +38,8 @@
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${DB_ROOT_PASSWORD}
       SERVER_PORT: 8080
-      MAIL_HOST: ${MAIL_HOST:-localhost}
+      # Nombre del servicio Compose (red Docker), no localhost del contenedor api
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
@@ -41,6 +51,8 @@
     depends_on:
       mysql:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
 volumes:
   viajaya_mysql_compose_data:

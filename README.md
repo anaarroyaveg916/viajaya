@@ -84,8 +84,9 @@ El archivo contiene las siguientes variables:
 | DB_ROOT_PASSWORD | Definida localmente | Contraseña de MySQL |
 | DB_PORT | 3307 | Puerto MySQL en el equipo anfitrión |
 | API_PORT | 8080 | Puerto de acceso a la API |
-| MAIL_HOST | host.docker.internal | Servidor de correo |
-| MAIL_PORT | 1025 | Puerto del servidor de correo |
+| MAIL_HOST | mailpit | Servicio SMTP en Compose (nombre del contenedor) |
+| MAIL_PORT | 1025 | Puerto SMTP de Mailpit |
+| MAILPIT_UI_PORT | 8025 | UI web de Mailpit en el anfitrión |
 
 Las demás variables de correo permiten configurar usuario, contraseña, autenticación, STARTTLS y remitente.
 
@@ -172,5 +173,5 @@ docker compose up -d
 - El script `viajaya_completo.sql` se ejecuta automáticamente cuando MySQL inicializa un volumen vacío.
 - Si el volumen ya contiene datos, el script de inicialización no se ejecuta nuevamente de forma automática.
 - Los cambios en las variables de entorno deben revisarse antes de reiniciar los servicios.
-- El servicio de correo no está incluido como contenedor en este Docker Compose. La configuración predeterminada supone que Mailpit está disponible en el equipo anfitrión.
+- Compose incluye el servicio `mailpit` (SMTP `:1025`, UI `http://localhost:8025`). La API usa `MAIL_HOST=mailpit` en la red Docker.
 - No eliminar el volumen de MySQL si se desea conservar la información de la base de datos.
